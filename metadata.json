@@ -1,0 +1,6 @@
+{
+  "name": "Kutod Studio",
+  "description": "An intuitive T-shirt design studio. Color every garment part, add gradients, artwork, text and logos, manage layers, preview 2D and 3D mockups, and export PNG or PSD files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
