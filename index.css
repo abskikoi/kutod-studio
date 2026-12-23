@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+
+  @media (max-width: 1023px) {
+    body {
+      overflow-y: auto;
+    }
+  }
+}
+
+/* Studio canvas drafting dot-grid */
+.studio-mat {
+  background-color: #f1f3f6;
+  background-image: radial-gradient(rgba(17, 24, 39, 0.09) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .studio-mat {
+  background-color: #0e121b;
+  background-image: radial-gradient(rgba(226, 232, 240, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Clean custom range sliders */
+input[type='range'].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: #d8dde6;
+  outline: none;
+  cursor: pointer;
+}
+
+.dark input[type='range'].studio-slider {
+  background: #2f384d;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #2743d6;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark input[type='range'].studio-slider::-webkit-slider-thumb {
+  background: #7d96ff;
+  border-color: #171c28;
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+input[type='range'].studio-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(39, 67, 214, 0.28);
+}
+
+input[type='range'].studio-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #2743d6;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark input[type='range'].studio-slider::-moz-range-thumb {
+  background: #7d96ff;
+  border-color: #171c28;
+}
+
+/* Native color input clean swatch styling */
+input[type='color'].studio-color {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  border-radius: 8px;
+  cursor: pointer;
+  background: transparent;
+  overflow: hidden;
+}
+
+.dark input[type='color'].studio-color {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+input[type='color'].studio-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type='color'].studio-color::-webkit-color-swatch {
+  border: none;
+  border-radius: 7px;
+}
+
+input[type='color'].studio-color::-moz-color-swatch {
+  border: none;
+  border-radius: 7px;
+}
+
+/* Subtle custom scrollbars for studio side panels */
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

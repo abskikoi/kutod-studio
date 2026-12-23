@@ -1,0 +1,156 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tee Studio</title>
+<meta name="claude:search" content="A T-shirt design editor. Color each part, add artwork, text and logos, reorder layers, preview 2D and 3D mockups, and download PNG or PSD files.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700&family=Anton&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e7e9ee;--p:#fff;--t:#17203a;--l:#c5cad6;--a:#2743d6;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#151a28;--p:#1f2638;--t:#eef0f7;--l:#3a435c;--a:#8b9dff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151a28;--p:#1f2638;--t:#eef0f7;--l:#3a435c;--a:#8b9dff}
+body{margin:0;background:var(--bg);color:var(--t);font:14px 'Bricolage Grotesque',sans-serif}
+main{display:flex;flex-wrap:wrap;gap:12px;padding:12px;max-width:1100px;margin:auto}
+h1{font-size:22px;margin:0;width:100%}
+#stage{flex:1 1 320px;min-width:0}#panel{flex:1 1 300px;min-width:0;background:var(--p);border-radius:12px;padding:12px}
+canvas{width:100%;display:block;border-radius:12px}#c{background:var(--p);touch-action:none}#gl{touch-action:none}
+button,select,input[type=text]{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--l);border-radius:8px;padding:8px 10px}
+button.on{background:var(--a);border-color:var(--a);color:var(--p)}
+.r{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}label{display:flex;gap:6px;align-items:center}
+input[type=file]{max-width:100%}input[type=range]{flex:1}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Tee Studio</h1>
+<div id="stage"><div class="r"><button data-v="front" class="on">Front</button><button data-v="back">Back</button></div>
+<canvas id="c" width="1000" height="1000"></canvas><canvas id="m" width="2000" height="1100" hidden></canvas><div id="gl" hidden></div><div class="r" id="rot" hidden><button data-r="-15">Rotate left</button><button data-r="15">Rotate right</button><button data-r="90">Turn 90°</button></div></div>
+<div id="panel"><div class="r" id="tabs"><button class="on">Design</button><button>Layers</button><button>Mockup</button><button>3D / 360</button><button>Download</button></div>
+<section><div class="r"><select id="part"></select><label>Color <input type="color" id="col"></label></div><div id="pg"></div><div class="r"><button id="all">Use this color on all parts</button></div>
+<label>Artwork on this part <input type="file" id="art" accept="image/*"></label><div id="ac" hidden><label class="r">Artwork size <input type="range" id="as" min="10" max="400"></label><div class="r"><label>Rotate <input type="range" id="ar" min="-180" max="180"></label><button id="areset">Fit to part</button><button id="noart">Remove artwork</button></div></div><p>Drag to move. Twist two fingers or drag the round handle to rotate.</p><hr>
+<div class="r"><button id="addt">Add text</button><label>Add logo <input type="file" id="logo" accept="image/*"></label></div>
+<div id="ed" hidden>
+<div id="te" class="r"><input type="text" id="tx"><select id="fo"><option>Anton</option><option>Pacifico</option><option>Bricolage Grotesque</option><option>Georgia</option><option>Courier New</option></select><input type="color" id="tc" aria-label="Text color"></div>
+<label class="r">Size <input type="range" id="sz" min="20" max="900"></label><label class="r">Left / right <input type="range" id="x" min="100" max="900"></label><label class="r">Up / down <input type="range" id="y" min="100" max="900"></label><label class="r">Rotate <input type="range" id="ro" min="-180" max="180"></label>
+<div id="lg"></div><div id="bg"><div class="r"><button id="rm">Remove background</button><button id="rs">Restore</button></div><label class="r">Strength <input type="range" id="tol" min="5" max="150" value="40"></label></div></div></section>
+<section hidden><p>Top of the list is in front.</p><div id="list"></div></section>
+<section hidden><label class="r">Backdrop <input type="color" id="back" value="#c9cdd6"></label></section>
+<section hidden><div class="r"><button id="spin">Spin 360</button><button data-a="0">Front</button><button data-a="90">Side</button><button data-a="180">Back</button></div><label class="r">Angle <input type="range" id="ang" min="0" max="360" value="335"></label><div class="r"><button id="top">Top</button><button id="under">Bottom</button></div><label class="r">Tilt <input type="range" id="tilt" min="-180" max="180" value="0"></label><label class="r">Backdrop <input type="color" id="bg3" value="#e4063c"></label><p id="m3">Drag the shirt in any direction to rotate it. Save this angle from the Download tab.</p></section>
+<section hidden><div class="r"><button id="d2">2D mockup PNG</button><button id="d3">3D mockup PNG</button><button id="dp">Project PSD</button></div><p id="msg" role="status">PSD layers are pixels, so text won’t be editable as type.</p></section>
+</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),mk=(w=1000,h=1000)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+const NAMES={body:'Body',ls:'Left-side sleeve',rs:'Right-side sleeve',col:'Collar',lc:'Left-side cuff',rc:'Right-side cuff',hem:'Bottom hem'},UP={lc:'ls',rc:'rs',hem:'body'},parts={};
+for(const v of['front','back']){parts[v]={};for(const k in NAMES)parts[v][k]={color:k=='col'?'#2743d6':UP[k]?null:'#f4f4f2',img:null}}
+function paths(v){const d=v=='front'?250:190,P=s=>new Path2D(s);return{
+body:P(`M390 150Q500 ${d} 610 150L720 190L700 390L712 880Q500 900 288 880L300 390L280 190Z`),
+ls:P('M280 190L110 365L198 455L300 390Z'),rs:P('M720 190L890 365L802 455L700 390Z'),
+col:P(`M390 150Q500 ${d} 610 150L588 142Q500 ${d-42} 412 142Z`),
+lc:P('M110 365L198 455L225 438L132 342Z'),rc:P('M890 365L802 455L775 438L868 342Z'),hem:P('M289 845Q500 865 711 845L712 880Q500 900 288 880Z')}}
+const BOX={body:[280,140,440,760],ls:[110,190,190,265],rs:[700,190,190,265],col:[390,140,220,70],lc:[110,342,115,113],rc:[775,342,115,113],hem:[288,845,424,50]};
+function outline(v){const p=paths(v),u=new Path2D;for(const k in p)u.addPath(p[k]);return u}
+let view='front',layers=[],sel=null,tab=0,spinning=false,n=0;const syncs=[],norm=a=>(a%360+540)%360-180;
+function grad(x,g,cx,cy,w,h){const a=g.a*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),r=(Math.abs(dx)*w+Math.abs(dy)*h)/2,o=(g.o||0)/100*2*r,G=x.createLinearGradient(cx+dx*(o-r),cy+dy*(o-r),cx+dx*(o+r),cy+dy*(o+r));g.c.forEach((c,i)=>G.addColorStop([0,(g.p||50)/100,1][i],c));return G}
+const fill=(x,q,[a,b,w,h])=>q.g?.on?grad(x,q.g,a+w/2,b+h/2,w,h):q.color;
+function cover(x,q,[a,b,w,h]){const i=q.img,s=Math.max(w/i.width,h/i.height)*q.as;x.save();x.translate(a+w/2+q.ax,b+h/2+q.ay);x.rotate((q.ar||0)*Math.PI/180);x.drawImage(i,-i.width*s/2,-i.height*s/2,i.width*s,i.height*s);x.restore()}
+function shirt(x,v){const p=paths(v);for(const k in p){const q=parts[v][k];x.save();const f=fill(x,q,BOX[k]);if(f){x.fillStyle=f;x.fill(p[k])}if(q.img){x.clip(p[k]);cover(x,q,BOX[k])}x.restore();x.strokeStyle='rgba(0,0,0,.22)';x.lineWidth=3;x.stroke(p[k])}}
+function size(x,l){if(l.type=='img')return[l.s,l.s*l.img.height/l.img.width];x.font=`${l.s}px "${l.font}"`;return[x.measureText(l.text).width,l.s*1.15]}
+function draw(x,l){x.save();const[w,h]=size(x,l),g=l.g?.on&&l.g;x.translate(l.x,l.y);x.rotate(l.rot*Math.PI/180);if(l.type=='img'){let i=l.img;if(g){i=mk(l.img.width,l.img.height);const c=i.getContext('2d');c.drawImage(l.img,0,0);c.globalCompositeOperation='source-atop';c.globalAlpha=g.m/100;c.fillStyle=grad(c,g,i.width/2,i.height/2,i.width,i.height);c.fillRect(0,0,i.width,i.height)}x.drawImage(i,-w/2,-h/2,w,h)}else{x.fillStyle=g?grad(x,g,0,0,w,h):l.color;x.textAlign='center';x.textBaseline='middle';x.fillText(l.text,0,0)}x.restore()}
+function art(x,v,l){x.save();x.clip(outline(v));draw(x,l);x.restore()}
+function compose(v){const c=mk(),x=c.getContext('2d');shirt(x,v);layers.filter(l=>l.view==v&&l.vis).forEach(l=>art(x,v,l));
+x.globalCompositeOperation='source-atop';const g=x.createLinearGradient(110,0,890,0);[[0,.22],[.28,0],[.4,.06],[.55,0],[.74,.07],[1,.24]].forEach(([s,a])=>g.addColorStop(s,`rgba(0,0,0,${a})`));x.fillStyle=g;x.fillRect(0,0,1000,1000);return c}
+function mock(){const c=$('m'),x=c.getContext('2d');x.fillStyle=$('back').value;x.fillRect(0,0,2000,1100);
+['front','back'].forEach((v,i)=>{x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=45;x.shadowOffsetY=30;x.drawImage(compose(v),i*1000,40);x.restore();x.fillStyle='#17203a';x.font='32px sans-serif';x.textAlign='center';x.fillText(v=='front'?'Front':'Back',i*1000+500,1050)})}
+function render(){const c=$('c'),x=c.getContext('2d');x.clearRect(0,0,1000,1000);x.drawImage(compose(view),0,0);
+if(sel&&sel.view==view&&sel.vis&&tab<2){const[w,h]=size(x,sel);x.save();x.translate(sel.x,sel.y);x.rotate(sel.rot*Math.PI/180);x.strokeStyle=x.fillStyle='#2743d6';x.lineWidth=4;x.setLineDash([12,8]);x.strokeRect(-w/2,-h/2,w,h);x.fillRect(w/2-20,h/2-20,40,40);x.setLineDash([]);x.beginPath();x.moveTo(0,-h/2);x.lineTo(0,-h/2-60);x.stroke();x.beginPath();x.arc(0,-h/2-60,22,0,7);x.fill();x.restore()}
+if(tab==2)mock();if(tab==3&&init3())tex()}
+function panel(){const q=parts[view][$('part').value];$('col').value=q.color||parts[view][UP[$('part').value]].color;$('ac').hidden=!q.img;if(q.img){$('as').value=q.as*100;$('ar').value=q.ar||0}syncs.forEach(f=>f());$('rot').hidden=tab>1||!(sel||q.img);$('ed').hidden=!sel;if(sel){$('x').value=sel.x;$('y').value=sel.y;$('sz').value=sel.s;$('ro').value=sel.rot;$('te').hidden=sel.type!='text';$('bg').hidden=sel.type!='img';if(sel.type=='text'){$('tx').value=sel.text;$('fo').value=sel.font;$('tc').value=sel.color}}list()}
+function list(){const L=$('list');L.textContent=layers.length?'':'No layers yet. Add text or a logo in Design.';[...layers].reverse().forEach(l=>{const r=document.createElement('div');r.className='r';
+const b=(t,f,on)=>{const e=document.createElement('button');e.textContent=t;if(on)e.className='on';e.onclick=()=>{f();panel();render()};r.append(e)};
+b(`${l.type=='text'?l.text.slice(0,14):l.name} (${l.view})`,()=>{sel=l;setView(l.view)},l==sel);
+const mv=d=>{const i=layers.indexOf(l),j=i+d;if(layers[j]){layers[i]=layers[j];layers[j]=l}};
+b('Up',()=>mv(1));b('Down',()=>mv(-1));b(l.vis?'Hide':'Show',()=>l.vis=!l.vis);b('Delete',()=>{layers=layers.filter(a=>a!=l);if(sel==l)sel=null});L.append(r)})}
+function add(o){sel={view,x:500,y:420,rot:0,vis:true,id:++n,...o};layers.push(sel);panel();render()}
+function load(input,fn){input.onchange=()=>{const f=input.files[0];if(!f)return;const r=new FileReader;r.onload=()=>{const i=new Image;i.onload=()=>{const k=Math.min(1,1400/Math.max(i.width,i.height)),c=mk(Math.round(i.width*k)||1,Math.round(i.height*k)||1);c.getContext('2d').drawImage(i,0,0,c.width,c.height);fn(c,f.name);input.value=''};i.src=r.result};r.readAsDataURL(f)}}
+const cur=()=>parts[view][$('part').value];
+load($('art'),c=>{Object.assign(cur(),{img:c,ax:0,ay:0,as:1,ar:0});sel=null;panel();render()});
+$('as').oninput=e=>{cur().as=e.target.value/100;render()};$('ar').oninput=e=>{cur().ar=+e.target.value;render()};
+function gui(id,get){const h=$(id);h.innerHTML='<label class="r"><input type="checkbox"> 3-color gradient</label><div class="r"><input type="color" aria-label="Color 1"><input type="color" aria-label="Color 2"><input type="color" aria-label="Color 3"><label>Angle <input type="range" max="360"></label><label>Move colors <input type="range" min="-100" max="100"></label><label>Middle color <input type="range" min="5" max="95"></label>'+(id=='lg'?'<label>Strength <input type="range" max="100"></label>':'')+'</div>';const[on,a,b,c,ang,mv,mid,m]=h.querySelectorAll('input'),box=h.lastChild;
+syncs.push(()=>{const g=get()?.g||{c:['#ff5f6d','#ffc371','#2743d6'],a:90,m:100};on.checked=!!g.on;[a.value,b.value,c.value]=g.c;ang.value=g.a;mv.value=g.o||0;mid.value=g.p||50;if(m)m.value=g.m;box.hidden=!g.on});
+h.oninput=()=>{get().g={on:on.checked,c:[a.value,b.value,c.value],a:+ang.value,o:+mv.value,p:+mid.value,m:m?+m.value:100};box.hidden=!on.checked;render()}}
+gui('pg',cur);gui('lg',()=>sel);
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const d=+b.dataset.r;if(sel)sel.rot=norm(sel.rot+d);else cur().ar=norm((cur().ar||0)+d);panel();render()});
+$('all').onclick=()=>{const q=cur();for(const v in parts)for(const k in parts[v])Object.assign(parts[v][k],{color:$('col').value,g:q.g&&{...q.g,c:[...q.g.c]}});render()};$('areset').onclick=()=>{Object.assign(cur(),{ax:0,ay:0,as:1,ar:0});panel();render()};
+load($('logo'),(c,name)=>add({type:'img',img:c,orig:c,name:name.slice(0,14),s:260}));
+function removeBg(c,t){const{width:w,height:h}=c,o=mk(w,h),x=o.getContext('2d');x.drawImage(c,0,0);const im=x.getImageData(0,0,w,h),d=im.data,bg=[d[0],d[1],d[2]],seen=new Uint8Array(w*h),st=[];
+const push=p=>{if(!seen[p]){seen[p]=1;st.push(p)}};for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let j=0;j<h;j++){push(j*w);push(j*w+w-1)}
+while(st.length){const p=st.pop(),i=p*4;if(d[i+3]&&Math.hypot(d[i]-bg[0],d[i+1]-bg[1],d[i+2]-bg[2])>t)continue;d[i+3]=0;const a=p%w;if(a)push(p-1);if(a<w-1)push(p+1);if(p>=w)push(p-w);if(p<w*(h-1))push(p+w)}x.putImageData(im,0,0);return o}
+$('rm').onclick=()=>{sel.img=removeBg(sel.orig,+$('tol').value);sel.cut=true;render()};
+$('tol').onchange=()=>{if(sel.cut)$('rm').onclick()};
+$('rs').onclick=()=>{sel.img=sel.orig;sel.cut=false;render()};
+for(const k in NAMES)$('part').add(new Option(NAMES[k],k));
+$('part').onchange=panel;$('col').oninput=e=>{parts[view][$('part').value].color=e.target.value;render()};
+$('noart').onclick=()=>{cur().img=null;panel();render()};
+$('addt').onclick=()=>add({type:'text',text:'Your text',font:'Anton',color:'#17203a',s:90});
+for(const[id,k]of[['tx','text'],['fo','font'],['tc','color'],['sz','s'],['ro','rot'],['x','x'],['y','y']])$(id).oninput=e=>{sel[k]=e.target.type=='range'?+e.target.value:e.target.value;render();list()};
+function setView(v){view=v;if(sel&&sel.view!=v)sel=null;document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==v))}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{setView(b.dataset.v);panel();render()});
+const secs=document.querySelectorAll('section'),tabs=[...$('tabs').children];
+function stage(){$('c').hidden=tab==2||tab==3;$('m').hidden=tab!=2;$('gl').hidden=tab!=3;if(tab!=3)spin(false);render()}
+tabs.forEach((b,i)=>b.onclick=()=>{tab=i;tabs.forEach(t=>t.classList.toggle('on',t==b));secs.forEach((s,j)=>s.hidden=i!=j);panel();stage();if(i==3&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&init3())spin(true)});
+setTimeout(()=>$('bg3').oninput=()=>init3()&&shot());
+function tilt(d){if(!init3())return;d=norm(d);group.rotation.x=d*Math.PI/180;$('tilt').value=d;shot()}
+function turn(d){if(!init3())return;d=(d%360+360)%360;group.rotation.y=d*Math.PI/180;$('ang').value=d;shot()}
+function step(){if(!spinning)return;turn(+$('ang').value+1);requestAnimationFrame(step)}
+function spin(on){const was=spinning;spinning=on;$('spin').classList.toggle('on',on);$('spin').textContent=on?'Stop':'Spin 360';if(on&&!was)step()}
+$('spin').onclick=()=>spin(!spinning);$('ang').oninput=e=>{spin(false);turn(+e.target.value)};document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{spin(false);tilt(0);turn(+b.dataset.a)});$('tilt').oninput=e=>{spin(false);tilt(+e.target.value)};$('top').onclick=()=>{spin(false);tilt(90)};$('under').onclick=()=>{spin(false);tilt(-90)};$('back').oninput=render;
+let drag=null,pinch=null;const pts=new Map,twist=()=>{const[a,b]=[...pts.values()];return Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI},gap=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};const pos=e=>{const r=$('c').getBoundingClientRect();return[(e.clientX-r.left)*1000/r.width,(e.clientY-r.top)*1000/r.height]};
+function local(l,[x,y]){const a=-l.rot*Math.PI/180,dx=x-l.x,dy=y-l.y;return[dx*Math.cos(a)-dy*Math.sin(a),dx*Math.sin(a)+dy*Math.cos(a)]}
+$('c').onpointerdown=e=>{const p=pos(e),x=$('c').getContext('2d');let mode='move';spin(false);pts.set(e.pointerId,p);$('c').setPointerCapture(e.pointerId);
+if(pts.size==2){const t=sel||cur();pinch={t,k:sel?'s':'as',v:sel?sel.s:t.as,d:gap(),rk:sel?'rot':'ar',r:(sel?sel.rot:t.ar)||0,a:twist()};drag=null;return}
+if(sel&&sel.view==view&&sel.vis){const[w,h]=size(x,sel),[a,b]=local(sel,p);if(Math.hypot(a-w/2,b-h/2)<70)mode='size';if(Math.hypot(a,b+h/2+60)<60)mode='rot'}
+if(mode=='move')sel=[...layers].reverse().find(l=>{if(l.view!=view||!l.vis)return false;const[w,h]=size(x,l),[a,b]=local(l,p);return Math.abs(a)<w/2&&Math.abs(b)<h/2})||null;
+if(sel)drag={mode,p,x:sel.x,y:sel.y,s:sel.s,d:Math.hypot(p[0]-sel.x,p[1]-sel.y)||1};
+else{const s=paths(view),k=['col','hem','lc','rc','ls','rs','body'].find(k=>x.isPointInPath(s[k],p[0],p[1]));if(k){$('part').value=k;const q=cur();if(q.img)drag={mode:'art',p,q,x:q.ax,y:q.ay}}}panel();render()};
+$('c').onpointermove=e=>{if(!pts.has(e.pointerId))return;const p=pos(e);pts.set(e.pointerId,p);
+if(pinch&&pts.size>1){const v=pinch.v*gap()/pinch.d;pinch.t[pinch.k]=pinch.k=='s'?Math.max(20,Math.min(900,v)):Math.max(.1,Math.min(4,v));pinch.t[pinch.rk]=norm(pinch.r+twist()-pinch.a);panel();render();return}
+if(!drag)return;if(drag.mode=='rot'){sel.rot=norm(Math.atan2(p[1]-sel.y,p[0]-sel.x)*180/Math.PI+90);$('ro').value=sel.rot;render();return}if(drag.mode=='art'){drag.q.ax=drag.x+p[0]-drag.p[0];drag.q.ay=drag.y+p[1]-drag.p[1];render();return}if(drag.mode=='move'){sel.x=drag.x+p[0]-drag.p[0];sel.y=drag.y+p[1]-drag.p[1]}else sel.s=Math.max(20,Math.min(900,drag.s*Math.hypot(p[0]-sel.x,p[1]-sel.y)/drag.d));$('sz').value=sel.s;$('x').value=sel.x;$('y').value=sel.y;render()};
+$('c').onpointerup=$('c').onpointercancel=e=>{pts.delete(e.pointerId);drag=pinch=null};
+let R,scene,cam,group,texs=[];
+function sheet(nx,ny,f){const g=new THREE.PlaneGeometry(1,1,nx,ny),a=g.attributes.position,uv=g.attributes.uv;for(let p=0;p<a.count;p++){const[x,y,z,tx,ty]=f(p%(nx+1)/nx,Math.floor(p/(nx+1))/ny);a.setXYZ(p,x-500,515-y,z);uv.setXY(p,tx/1000,1-ty/1000)}g.computeVertexNormals();const nr=g.attributes.normal;for(let p=0;p<a.count;p++)if(Math.abs(a.getZ(p))<.5){const x=nr.getX(p),y=nr.getY(p),l=Math.hypot(x,y);if(l>.01)nr.setXYZ(p,x/l,y/l,0)}return g}
+function torso(v){const d=v=='front'?250:190;return sheet(80,100,(u,t)=>{const th=u*Math.PI,cs=Math.cos(th),xn=-Math.sign(cs)*Math.pow(Math.abs(cs),.6),S=Math.sin(th);
+const topOf=ex=>{const dx=Math.abs(ex-500),k=(ex-390)/220;return dx<110?150+2*k*(1-k)*(d-192):150+(dx-110)*40/110};
+const top=topOf(500+xn*220),y=top+(880+14*S-top)*t,w=y<190?220:y<390?220-(y-190)*.1:200+(y-390)*.035;
+const neck=58*Math.sqrt(Math.max(0,1-(xn*2)**2)),m=Math.min(1,t*4),D=neck+(95-neck)*Math.sqrt(m*(2-m));
+const fold=S*t*(3*Math.sin(y*.028+xn*5)+4*t*Math.sin(th*5+t*2));
+const half=y<390?218-(y-190)*.1:196+(y-390)*.024,px=Math.max(-half,Math.min(half,xn*w)),tx=500+px+((2*u-1)*half-px)*Math.min(1,t*5);
+return[500+xn*w,y,D*Math.pow(S,.7)+fold,tx,Math.min(877+10*(1-((tx-500)/212)**2),y+(topOf(tx)-top)*(1-t))]})}
+function sleeve(right,end){return sheet(40,30,(u,v)=>{const cap=end!=null,s=cap?end:right?u:1-u,t=cap?u:v,c=Math.cos(t*Math.PI),mix=(a,b)=>a+(b-a)*s;
+const tx=mix(282,112),ty=mix(190,385),bx=mix(345,200),by=mix(390,475),m1=Math.min(1,(1-c)*.58),k=Math.min(1,s*2.5);
+const x=(tx+bx)/2+(tx-bx)/2*c,y=(ty+by)/2+(ty-by)/2*c,S=Math.sin(t*Math.PI);
+const q=Math.max(.03,Math.min(.97,s)),ax=280-170*q,ay=190+175*q,cx=300-102*q,cy=390+65*q,m=.94*(1-2*t),ux=(ax+cx)/2+(ax-cx)/2*m,uy=(ay+cy)/2+(ay-cy)/2*m;
+return[right?1000-x:x,y,Math.pow(S,.8)*(60*Math.sqrt(m1*(2-m1))*(1-k)+(55-9*s)*k)*(cap?1-v:1),right?1000-ux:ux,uy]})}
+function skin(v){const c=mk(),x=c.getContext('2d');x.fillStyle=parts[v].body.color;x.fillRect(0,0,1000,1000);shirt(x,v);layers.filter(l=>l.view==v&&l.vis).forEach(l=>art(x,v,l));return c}
+function init3(){if(R)return true;try{R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){R=null;$('msg').textContent='3D isn’t available on this device.';return false}
+R.setSize(1080,1350,false);R.domElement.style.width='100%';$('gl').append(R.domElement);scene=new THREE.Scene;cam=new THREE.PerspectiveCamera(35,.8,1,5000);cam.position.z=1700;group=new THREE.Group;scene.add(group,new THREE.HemisphereLight(0xffffff,0x333344,.7));const s=new THREE.DirectionalLight(0xffffff,.55);s.position.set(-1,.8,1);scene.add(s);
+['front','back'].forEach((v,i)=>{const t=new THREE.CanvasTexture(skin(v));texs[i]=t;const mat=new THREE.MeshPhongMaterial({map:t,side:THREE.DoubleSide,shininess:8,specular:0x222222}),half=new THREE.Group;for(const g of[torso(v),...[false,true].flatMap(r=>[sleeve(r),sleeve(r,1)])])half.add(new THREE.Mesh(g,mat));half.rotation.y=i*Math.PI;group.add(half)});
+let px=null,py=0;const el=R.domElement;el.onpointerdown=e=>{spin(false);px=e.clientX;py=e.clientY;el.setPointerCapture(e.pointerId)};el.onpointermove=e=>{if(px!=null){turn(+$('ang').value+(e.clientX-px)*.6);tilt(+$('tilt').value+(e.clientY-py)*.6);px=e.clientX;py=e.clientY}};el.onpointerup=el.onpointercancel=()=>px=null;group.rotation.y=-.45;return true}
+function shot(){scene.background=new THREE.Color($('bg3').value);R.render(scene,cam)}
+function tex(){['front','back'].forEach((v,i)=>{texs[i].image=skin(v);texs[i].needsUpdate=true});shot()}
+function psd(){const W=2000,H=1000,items=[];
+const make=(name,off,fn,vis=true)=>{const c=mk(W,H),x=c.getContext('2d');x.translate(off,0);fn(x);const d=x.getImageData(0,0,W,H).data;let l=W,t=H,r=0,b=0;for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(d[(y*W+i)*4+3]){l=Math.min(l,i);r=Math.max(r,i+1);t=Math.min(t,y);b=Math.max(b,y+1)}if(r)items.push({name,vis,c,l,t,w:r-l,h:b-t})};
+['front','back'].forEach((v,i)=>{const p=paths(v);for(const k in NAMES)make(`${v} ${NAMES[k]}`,i*1000,x=>{const q=parts[v][k],f=fill(x,q,BOX[k]);if(f){x.fillStyle=f;x.fill(p[k])}if(q.img){x.clip(p[k]);cover(x,q,BOX[k])}})});
+layers.forEach(l=>make(`${l.view} ${l.type=='text'?l.text:l.name}`,l.view=='front'?0:1000,x=>art(x,l.view,l),l.vis));
+const u8=(...a)=>new Uint8Array(a),u16=v=>u8(v>>8&255,v&255),u32=v=>u8(v>>>24,v>>16&255,v>>8&255,v&255),str=s=>new TextEncoder().encode(s),len=a=>a.reduce((s,p)=>s+p.length,0);
+const rec=[u16(items.length)],data=[];
+for(const it of items){const d=it.c.getContext('2d').getImageData(it.l,it.t,it.w,it.h).data,np=it.w*it.h;
+rec.push(u32(it.t),u32(it.l),u32(it.t+it.h),u32(it.l+it.w),u16(4));
+for(const[id,o]of[[65535,3],[0,0],[1,1],[2,2]]){rec.push(u16(id),u32(np+2));const ch=new Uint8Array(np);for(let i=0;i<np;i++)ch[i]=d[i*4+o];data.push(u16(0),ch)}
+const nm=str(it.name.replace(/[^\x20-\x7e]/g,'?').slice(0,60)),pad=new Uint8Array(Math.ceil((nm.length+1)/4)*4);pad[0]=nm.length;pad.set(nm,1);
+rec.push(str('8BIMnorm'),u8(255,0,it.vis?0:2,0),u32(8+pad.length),u32(0),u32(0),pad)}
+const info=[...rec,...data];if(len(info)%2)info.push(u8(0));
+const c=mk(W,H),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);['front','back'].forEach((v,i)=>{x.save();x.translate(i*1000,0);shirt(x,v);layers.filter(l=>l.view==v&&l.vis).forEach(l=>art(x,v,l));x.restore()});
+const d=x.getImageData(0,0,W,H).data,flat=new Uint8Array(W*H*3);for(let k=0;k<3;k++)for(let i=0;i<W*H;i++)flat[k*W*H+i]=d[i*4+k];
+return new Blob([str('8BPS'),u16(1),new Uint8Array(6),u16(3),u32(H),u32(W),u16(8),u16(3),u32(0),u32(0),u32(len(info)+8),u32(len(info)),...info,u32(0),u16(0),flat])}
+const dl=window.claude?window.claude.use('downloads'):Promise.resolve(null);
+async function save(filename,make){const m=$('msg');try{const d=await dl;if(!d){m.textContent='Downloads aren’t available in this view.';return}m.textContent='Preparing file…';const data=await make();await d.save({filename,data});m.textContent='Saved '+filename}catch(e){m.textContent=e.code=='declined'?'Download cancelled.':'Couldn’t save the file: '+e.message}}
+const png=c=>new Promise(r=>c.toBlob(r,'image/png'));
+$('d2').onclick=()=>save('tee-mockup-2d.png',()=>{mock();return png($('m'))});
+$('d3').onclick=()=>save('tee-mockup-3d.png',()=>{if(!init3())throw Error('3D unavailable');tex();return png(R.domElement)});
+$('dp').onclick=()=>save('tee-project.psd',async()=>psd());
+panel();render();document.fonts.load('40px Anton');document.fonts.load('40px Pacifico');document.fonts.ready.then(render);document.fonts.onloadingdone=render;
+</script></body></html>
