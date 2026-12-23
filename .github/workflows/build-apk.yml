@@ -30,13 +30,15 @@ jobs:
       - name: Build web app
         run: npm run build
 
-      - name: Generate Android project if missing
+      - name: Generate Android project and icons
         run: |
           if [ ! -d android ]; then
             npx cap add android
           fi
           if [ -f assets/icon.png ]; then
             npx --yes @capacitor/assets generate --android
+          else
+            echo "No assets/icon.png found; keeping default Capacitor icon."
           fi
           npx cap sync android
 
