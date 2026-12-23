@@ -35,6 +35,9 @@ jobs:
           if [ ! -d android ]; then
             npx cap add android
           fi
+          if [ -f assets/icon.png ]; then
+            npx --yes @capacitor/assets generate --android
+          fi
           npx cap sync android
 
       - name: Setup Java
@@ -42,8 +45,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-   
 
       - name: Build debug APK
         working-directory: android
